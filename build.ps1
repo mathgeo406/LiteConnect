@@ -28,7 +28,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $Root       = $PSScriptRoot
-$AppProject = Join-Path $Root "src" "LiteConnect.App" "LiteConnect.App.csproj"
+$AppProject = [IO.Path]::Combine($Root, "src", "LiteConnect.App", "LiteConnect.App.csproj")
 $PublishDir = Join-Path $Root "publish"
 
 $Rids = @("win-x64", "win-arm64")
@@ -37,7 +37,7 @@ foreach ($rid in $Rids) {
     $outDir = Join-Path $PublishDir $rid
 
     Write-Host ""
-    Write-Host "━━━ Publishing for $rid ━━━" -ForegroundColor Cyan
+    Write-Host "=== Publishing for $rid ===" -ForegroundColor Cyan
 
     dotnet publish $AppProject `
         --configuration $Configuration `
@@ -46,7 +46,10 @@ foreach ($rid in $Rids) {
         --output $outDir `
         -p:PublishSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:EnableCompressionInSingleFile=true
+        -p:EnableCompressionInSingleFile=true `
+        -p:Version=$Version `
+        -p:FileVersion="$Version.0" `
+        -p:AssemblyVersion="$Version.0"
 
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid" }
 
@@ -64,9 +67,9 @@ foreach ($rid in $Rids) {
     if (Test-Path $zipPath) { Remove-Item $zipPath }
 
     Compress-Archive -Path "$outDir\*" -DestinationPath $zipPath
-    Write-Host "  ✓ $zipName" -ForegroundColor Green
+    Write-Host "  [OK] $zipName" -ForegroundColor Green
 }
 
 Write-Host ""
-Write-Host "━━━ Done ━━━" -ForegroundColor Cyan
+Write-Host "=== Done ===" -ForegroundColor Cyan
 Write-Host "Outputs in: $PublishDir"

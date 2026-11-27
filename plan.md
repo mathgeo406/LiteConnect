@@ -540,26 +540,26 @@ LiteConnect.Core/
 ## 3. Feature Roadmap
 
 ### Phase 1 — MVP (Core Connections) 🎯
-> Goal: Replace mRemoteNG for the most common use cases
+> Goal: Replace mRemoteNG for the most common use cases *(Completed)*
 
-- [ ] **Tabbed interface** with drag-and-drop tab reordering
-- [ ] **Connection tree** (left panel) with folders and drag-drop organization
-- [ ] **RDP connections** via in-process AxMSTSCLib ActiveX control
+- [x] **Tabbed interface** with drag-and-drop tab reordering
+- [x] **Connection tree** (left panel) with folders and drag-drop organization
+- [x] **RDP connections** via in-process AxMSTSCLib ActiveX control
   - Auto-resize to tab size
   - Configurable: resolution, color depth, audio redirection, drive mapping
   - Smart reconnect on disconnect
-- [ ] **SSH connections** via SSH.NET with built-in terminal emulator
+- [x] **SSH connections** via SSH.NET with built-in terminal emulator
   - VT100/xterm escape sequence support
   - Configurable font, colors, scrollback buffer
   - Key-based authentication support (PEM, PPK via PuTTYgen conversion)
-- [ ] **SSH session recording** — record terminal text to file (see §2.4 below)
-- [ ] **Credential storage** — encrypted at rest
+- [x] **SSH session recording** — record terminal text to file (see §2.4 below)
+- [x] **Credential storage** — encrypted at rest
   - Default: Windows DPAPI encryption (transparent, no password prompt)
   - Optional: master password for extra security (e.g., shared machines, USB portability)
   - Per-connection or inherited credentials
-- [ ] **Export / Import** — portable session+credential bundles (see §2.5 below)
-- [ ] **Connection import** from mRemoteNG XML files
-- [ ] **Quick Connect** bar (type hostname, select protocol, connect)
+- [x] **Export / Import** — portable session+credential bundles (see §2.5 below)
+- [x] **Connection import** from mRemoteNG XML files
+- [x] **Quick Connect** bar (type hostname, select protocol, connect)
 
 ### Phase 2 — Productivity Features
 > Goal: Match MobaXterm's productivity without the bloat
