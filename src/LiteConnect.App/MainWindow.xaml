@@ -236,6 +236,14 @@
                 <MenuItem Header="Command _Snippets…"
                           InputGestureText="Ctrl+Shift+S"
                           Command="{Binding OpenSnippetsCommand}"/>
+                <MenuItem Header="SSH _Key Manager…"
+                          Command="{Binding OpenSshKeyManagerCommand}"/>
+                <MenuItem Header="_Wake-on-LAN…"
+                          Command="{Binding OpenWakeOnLanCommand}"/>
+                <MenuItem Header="Cloud _Sync…"
+                          Command="{Binding OpenCloudSyncCommand}"/>
+                <MenuItem Header="_Plugins…"
+                          Command="{Binding OpenPluginsCommand}"/>
                 <Separator/>
                 <MenuItem Header="_Security &amp; Encryption…"
                           Command="{Binding OpenSecuritySettingsCommand}"/>
@@ -674,6 +682,9 @@
                             <DataTemplate DataType="{x:Type vm:VncSessionViewModel}">
                                 <views:VncTabView/>
                             </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SerialSessionViewModel}">
+                                <views:SerialTabView/>
+                            </DataTemplate>
                             <DataTemplate DataType="{x:Type vm:PlaceholderTabViewModel}">
                                 <Border Background="{DynamicResource Shell.Background}">
                                     <TextBlock Text="{Binding DisplayName}"
@@ -715,6 +726,9 @@
                             </DataTemplate>
                             <DataTemplate DataType="{x:Type vm:VncSessionViewModel}">
                                 <views:VncTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SerialSessionViewModel}">
+                                <views:SerialTabView/>
                             </DataTemplate>
                             <DataTemplate DataType="{x:Type vm:PlaceholderTabViewModel}">
                                 <Border Background="{DynamicResource Shell.Background}">

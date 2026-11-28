@@ -10,6 +10,7 @@ using LiteConnect.Core.Models;
 using LiteConnect.Core.Serialization;
 using LiteConnect.Core.Services;
 using LiteConnect.Protocols.Rdp;
+using LiteConnect.Protocols.Serial;
 using LiteConnect.Protocols.Ssh;
 using LiteConnect.Protocols.Telnet;
 using LiteConnect.Protocols.Vnc;
@@ -33,6 +34,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IExportService _exportService;
     private readonly IImportService _importService;
     private readonly SnippetStore? _snippetStore;
+    private readonly CloudSyncService? _cloudSyncService;
+    private readonly PluginLoader? _pluginLoader;
 
     // ── Sub-ViewModels ──────────────────────────────────────────────────────────
 
@@ -60,6 +63,12 @@ public sealed partial class MainViewModel : ObservableObject
         _exportService = exportService ?? defaultImportExport;
         _importService = importService ?? defaultImportExport;
         _snippetStore  = appEnvironment is not null ? new SnippetStore(appEnvironment) : null;
+        if (appEnvironment is not null)
+        {
+            _cloudSyncService = new CloudSyncService(appEnvironment, _exportService, _importService);
+            _pluginLoader = new PluginLoader(appEnvironment);
+            _pluginLoader.DiscoverAndLoad();
+        }
 
         TreeViewModel.ConnectionOpenRequested += (_, conn) => _ = OpenSessionAsync(conn);
         LoadRecentConnections();
@@ -129,7 +138,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _quickConnectProtocol = "SSH";
 
-    public IReadOnlyList<string> ProtocolOptions { get; } = ["SSH", "RDP", "VNC", "Telnet"];
+    public IReadOnlyList<string> ProtocolOptions { get; } = ["SSH", "RDP", "VNC", "Telnet", "Serial"];
 
     public ObservableCollection<string> RecentQuickConnections { get; } = [];
 
@@ -501,6 +510,56 @@ public sealed partial class MainViewModel : ObservableObject
         dlg.ShowDialog();
     }
 
+    [RelayCommand]
+    private void OpenWakeOnLan()
+    {
+        var dlg = new WakeOnLanDialog();
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        dlg.ShowDialog();
+    }
+
+    [RelayCommand]
+    private void OpenSshKeyManager()
+    {
+        var dlg = new SshKeyManagerDialog();
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        dlg.ShowDialog();
+    }
+
+    [RelayCommand]
+    private async Task OpenCloudSyncAsync()
+    {
+        if (_cloudSyncService is null)
+            return;
+
+        var dlg = new CloudSyncDialog(_cloudSyncService);
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        if (dlg.ShowDialog() == true)
+        {
+            await TreeViewModel.LoadTreeAsync();
+            StatusText = "Cloud sync completed";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenPlugins()
+    {
+        if (_pluginLoader is null)
+            return;
+
+        var dlg = new PluginsDialog(_pluginLoader);
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        dlg.ShowDialog();
+    }
+
     // ── Session factory / tab launcher (Sprint 3.5, 4.7, 5.1, 6.2) ──────────────
 
     /// <summary>
@@ -512,6 +571,16 @@ public sealed partial class MainViewModel : ObservableObject
             connection,
             _repository,
             _credentialStore);
+
+        if (effectiveConnection.WakeOnLanEnabled && !string.IsNullOrWhiteSpace(effectiveConnection.MacAddress))
+        {
+            try
+            {
+                await WakeOnLanService.SendMagicPacketAsync(effectiveConnection.MacAddress);
+                StatusText = $"Sent Wake-on-LAN packet to {effectiveConnection.MacAddress}";
+            }
+            catch { }
+        }
 
         // Prompt for credentials if username or password is missing (Quick Connect, ad-hoc, etc.)
         if (effectiveConnection.Protocol is ProtocolType.SSH or ProtocolType.RDP)
@@ -575,6 +644,13 @@ public sealed partial class MainViewModel : ObservableObject
             var vncVm      = new VncSessionViewModel(vncSession, effectiveConnection, CloseTabCommand, _repository);
             AddTab(vncVm);
             await vncVm.ConnectAsync();
+        }
+        else if (effectiveConnection.Protocol == ProtocolType.Serial)
+        {
+            var serialSession = new SerialSession();
+            var serialVm      = new SerialSessionViewModel(serialSession, effectiveConnection, CloseTabCommand, _repository);
+            AddTab(serialVm);
+            await serialVm.ConnectAsync();
         }
         else
         {

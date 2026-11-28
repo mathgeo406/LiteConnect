@@ -581,13 +581,13 @@ LiteConnect.Core/
 - [x] **Auto-login scripts** — post-connection command execution
 - [x] **Optional installer** — MSI/MSIX for enterprise deployment (GPO/SCCM/Intune)
 
-### Phase 4 — Future Enhancements (Deferred)
+### Phase 4 — Future Enhancements *(Completed)*
 
-- [ ] **SSH key management** — generate key pairs, convert PPK↔PEM
-- [ ] **Serial port connections** — COM port terminal
-- [ ] **Plugin system** — extensible protocol support
-- [ ] **Cloud sync** — optional encrypted sync of connection database (OneDrive/Google Drive)
-- [ ] **Wake-on-LAN** — send WOL packet before connecting
+- [x] **SSH key management** — generate key pairs, convert PPK↔PEM
+- [x] **Serial port connections** — COM port terminal
+- [x] **Plugin system** — extensible protocol support
+- [x] **Cloud sync** — optional encrypted sync of connection database (OneDrive/Google Drive)
+- [x] **Wake-on-LAN** — send WOL packet before connecting
 
 ---
 
