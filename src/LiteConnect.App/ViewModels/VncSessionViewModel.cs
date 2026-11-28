@@ -1,0 +1,178 @@
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LiteConnect.App.Views;
+using LiteConnect.Core.Abstractions;
+using LiteConnect.Core.Models;
+using LiteConnect.Protocols.Vnc;
+
+namespace LiteConnect.App.ViewModels;
+
+/// <summary>
+/// ViewModel for an active VNC session tab (Phase 3).
+/// </summary>
+public sealed partial class VncSessionViewModel : ObservableObject, ISessionTabViewModel
+{
+    private readonly VncSession _session;
+    private readonly ConnectionInfo _connectionInfo;
+    private readonly IConnectionRepository? _repository;
+    private bool _disposed;
+
+    [ObservableProperty]
+    private string _displayName;
+
+    [ObservableProperty]
+    private bool _isActive;
+
+    [ObservableProperty]
+    private bool _fitToTab = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusIcon))]
+    [NotifyPropertyChangedFor(nameof(IsConnected))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnectedOrError))]
+    private SessionState _state = SessionState.Idle;
+
+    [ObservableProperty]
+    private string _statusMessage = "Connecting…";
+
+    public string StatusIcon => State switch
+    {
+        SessionState.Connected => "🟢",
+        SessionState.Connecting or SessionState.Disconnecting => "🟡",
+        _ => "🔴"
+    };
+
+    public bool IsConnected => State == SessionState.Connected;
+    public bool IsDisconnectedOrError => State is SessionState.Disconnected or SessionState.Error;
+    public FrameworkElement SessionControl { get; }
+
+    public IRelayCommand CloseCommand { get; }
+    public IRelayCommand? ReconnectCommand => ReconnectSessionCommand;
+    public IRelayCommand? DisconnectCommand => DisconnectSessionCommand;
+    public IRelayCommand? FullScreenCommand => null;
+    public IRelayCommand? PropertiesCommand => OpenPropertiesCommand;
+    public IRelayCommand? ToggleRecordingCommand => null;
+
+    public VncSessionViewModel(
+        VncSession session,
+        ConnectionInfo connectionInfo,
+        IRelayCommand closeTabCommand,
+        IConnectionRepository? repository = null)
+    {
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+        _connectionInfo = connectionInfo ?? throw new ArgumentNullException(nameof(connectionInfo));
+        _repository = repository;
+
+        _displayName = string.IsNullOrWhiteSpace(connectionInfo.Name)
+            ? connectionInfo.Hostname
+            : connectionInfo.Name;
+
+        SessionControl = (FrameworkElement)_session.GetSessionControl();
+        CloseCommand = new RelayCommand(() => closeTabCommand.Execute(this));
+
+        _session.StateChanged += OnSessionStateChanged;
+        _session.NotificationRaised += OnSessionNotificationRaised;
+    }
+
+    partial void OnFitToTabChanged(bool value) => _session.SetStretchMode(value);
+
+    public async Task ConnectAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            StatusMessage = $"Connecting to {_connectionInfo.Hostname}:{_connectionInfo.EffectivePort}…";
+            await _session.ConnectAsync(_connectionInfo, ct);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Connection failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanReconnectSession))]
+    private async Task ReconnectSessionAsync()
+    {
+        try
+        {
+            StatusMessage = $"Reconnecting to {_connectionInfo.Hostname}:{_connectionInfo.EffectivePort}…";
+            await _session.ConnectAsync(_connectionInfo);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Reconnect failed: {ex.Message}";
+        }
+    }
+
+    private bool CanReconnectSession() => State is SessionState.Disconnected or SessionState.Error;
+
+    [RelayCommand(CanExecute = nameof(CanDisconnectSession))]
+    private async Task DisconnectSessionAsync() => await _session.DisconnectAsync();
+
+    private bool CanDisconnectSession() => State is SessionState.Connected or SessionState.Connecting;
+
+    [RelayCommand]
+    private void SendCtrlAltDel() => _session.SendCtrlAltDel();
+
+    [RelayCommand]
+    private async Task OpenPropertiesAsync()
+    {
+        var dialog = new ConnectionPropertiesDialog(_connectionInfo);
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dialog.Owner = owner;
+
+        if (dialog.ShowDialog() == true && dialog.Result is not null)
+        {
+            DisplayName = string.IsNullOrWhiteSpace(dialog.Result.Name)
+                ? dialog.Result.Hostname
+                : dialog.Result.Name;
+
+            if (_repository is not null && dialog.Result.GroupId != Guid.Empty)
+            {
+                try { await _repository.SaveConnectionAsync(dialog.Result); } catch { }
+            }
+        }
+    }
+
+    private void OnSessionStateChanged(object? sender, SessionStateChangedEventArgs e)
+    {
+        void Apply()
+        {
+            State = e.Current;
+            ReconnectSessionCommand.NotifyCanExecuteChanged();
+            DisconnectSessionCommand.NotifyCanExecuteChanged();
+            StatusMessage = e.Current switch
+            {
+                SessionState.Connecting   => $"Connecting to {_connectionInfo.Hostname}:{_connectionInfo.EffectivePort}…",
+                SessionState.Connected    => $"Connected to {_connectionInfo.Hostname}:{_connectionInfo.EffectivePort} (VNC)",
+                SessionState.Disconnected => "Disconnected",
+                SessionState.Error        => "Connection error",
+                _                         => string.Empty
+            };
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(Apply);
+        else
+            Apply();
+    }
+
+    private void OnSessionNotificationRaised(object? sender, SessionNotificationEventArgs e)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(() => StatusMessage = e.Message);
+        else
+            StatusMessage = e.Message;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _session.StateChanged -= OnSessionStateChanged;
+        _session.NotificationRaised -= OnSessionNotificationRaised;
+        _session.Dispose();
+    }
+}

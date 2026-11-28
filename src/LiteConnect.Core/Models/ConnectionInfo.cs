@@ -53,10 +53,11 @@ public class ConnectionInfo
     /// <summary>Effective port number (uses protocol default if <see cref="Port"/> is null).</summary>
     public int EffectivePort => Port ?? Protocol switch
     {
-        ProtocolType.SSH => 22,
-        ProtocolType.RDP => 3389,
-        ProtocolType.VNC => 5900,
-        _ => 0
+        ProtocolType.SSH    => 22,
+        ProtocolType.RDP    => 3389,
+        ProtocolType.VNC    => 5900,
+        ProtocolType.Telnet => 23,
+        _                   => 0
     };
 
     public override string ToString() => $"{Name} ({Protocol}:{Hostname}:{EffectivePort})";

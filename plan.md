@@ -571,15 +571,15 @@ LiteConnect.Core/
 - [x] **Search** across connection tree
 - [x] **Command snippets** — save and quick-execute frequent commands
 
-### Phase 3 — Polish & Power Features
+### Phase 3 — Polish & Power Features *(Completed)*
 
-- [ ] **Tabbed groups / split view** — view multiple sessions side-by-side
-- [ ] **VNC connections** via native VNC library
-- [ ] **Telnet connections** — raw TCP terminal (port 23 default, configurable)
-- [ ] **Themes** — dark/light mode
-- [ ] **Windows credential integration** — optionally use Windows Credential Manager
-- [ ] **Auto-login scripts** — post-connection command execution
-- [ ] **Optional installer** — MSI/MSIX for enterprise deployment (GPO/SCCM/Intune)
+- [x] **Tabbed groups / split view** — view multiple sessions side-by-side
+- [x] **VNC connections** via native VNC library
+- [x] **Telnet connections** — raw TCP terminal (port 23 default, configurable)
+- [x] **Themes** — dark/light mode
+- [x] **Windows credential integration** — optionally use Windows Credential Manager
+- [x] **Auto-login scripts** — post-connection command execution
+- [x] **Optional installer** — MSI/MSIX for enterprise deployment (GPO/SCCM/Intune)
 
 ### Phase 4 — Future Enhancements (Deferred)
 

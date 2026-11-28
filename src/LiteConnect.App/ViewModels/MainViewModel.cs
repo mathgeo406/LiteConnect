@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LiteConnect.App.Services;
 using LiteConnect.App.Views;
 using LiteConnect.Core.Abstractions;
 using LiteConnect.Core.ImportExport;
@@ -10,6 +11,8 @@ using LiteConnect.Core.Serialization;
 using LiteConnect.Core.Services;
 using LiteConnect.Protocols.Rdp;
 using LiteConnect.Protocols.Ssh;
+using LiteConnect.Protocols.Telnet;
+using LiteConnect.Protocols.Vnc;
 
 namespace LiteConnect.App.ViewModels;
 
@@ -64,11 +67,20 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ── Tab collection ──────────────────────────────────────────────────────────
 
-    /// <summary>All open session tabs (bound to the <c>TabControl</c>).</summary>
+    /// <summary>All open session tabs in the primary pane.</summary>
     public ObservableCollection<ISessionTabViewModel> Tabs { get; } = [];
+
+    /// <summary>Open session tabs in the secondary split pane (Phase 3).</summary>
+    public ObservableCollection<ISessionTabViewModel> SecondaryTabs { get; } = [];
 
     [ObservableProperty]
     private ISessionTabViewModel? _activeTab;
+
+    [ObservableProperty]
+    private ISessionTabViewModel? _activeSecondaryTab;
+
+    [ObservableProperty]
+    private bool _isSplitViewActive;
 
     partial void OnActiveTabChanged(ISessionTabViewModel? oldValue, ISessionTabViewModel? newValue)
     {
@@ -117,7 +129,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _quickConnectProtocol = "SSH";
 
-    public IReadOnlyList<string> ProtocolOptions { get; } = ["SSH", "RDP", "VNC"];
+    public IReadOnlyList<string> ProtocolOptions { get; } = ["SSH", "RDP", "VNC", "Telnet"];
 
     public ObservableCollection<string> RecentQuickConnections { get; } = [];
 
@@ -131,6 +143,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isMultiExecVisible;
+
+    [ObservableProperty]
+    private bool _isLightTheme;
+
+    public bool IsDarkTheme => !IsLightTheme;
+
+    partial void OnIsLightThemeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsDarkTheme));
+        ThemeService.ApplyTheme(value);
+        StatusText = value ? "Switched to Light theme" : "Switched to Dark theme";
+    }
 
     [ObservableProperty]
     private string _multiExecCommandText = string.Empty;
@@ -149,7 +173,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _activeRecordingStatusText = string.Empty;
 
-    public int OpenSessionCount => Tabs.Count;
+    public int OpenSessionCount => Tabs.Count + SecondaryTabs.Count;
 
     // ── Commands ────────────────────────────────────────────────────────────────
 
@@ -220,20 +244,91 @@ public sealed partial class MainViewModel : ObservableObject
             sshVm.RecordingStatusUpdated -= OnActiveTabRecordingUpdated;
 
         var idx = Tabs.IndexOf(tab);
-        Tabs.Remove(tab);
-
-        // Keep selection reasonable after close
-        if (ActiveTab == tab)
-            ActiveTab = Tabs.Count > 0
-                ? Tabs[Math.Max(0, idx - 1)]
-                : null;
+        if (idx >= 0)
+        {
+            Tabs.Remove(tab);
+            if (ActiveTab == tab)
+                ActiveTab = Tabs.Count > 0 ? Tabs[Math.Max(0, idx - 1)] : null;
+        }
+        else
+        {
+            var secIdx = SecondaryTabs.IndexOf(tab);
+            if (secIdx >= 0)
+            {
+                SecondaryTabs.Remove(tab);
+                if (ActiveSecondaryTab == tab)
+                    ActiveSecondaryTab = SecondaryTabs.Count > 0 ? SecondaryTabs[Math.Max(0, secIdx - 1)] : null;
+            }
+            if (SecondaryTabs.Count == 0)
+                IsSplitViewActive = false;
+        }
 
         try { tab.Dispose(); } catch { /* best-effort cleanup */ }
 
         OnPropertyChanged(nameof(OpenSessionCount));
         RefreshRecordingStatusBar();
-        StatusText = Tabs.Count == 0 ? "Ready" : $"{Tabs.Count} session(s) open";
+        int total = Tabs.Count + SecondaryTabs.Count;
+        StatusText = total == 0 ? "Ready" : $"{total} session(s) open";
     }
+
+    [RelayCommand]
+    private void ToggleSplitView()
+    {
+        if (IsSplitViewActive)
+        {
+            // Move all secondary tabs back to primary
+            foreach (var t in SecondaryTabs.ToList())
+            {
+                SecondaryTabs.Remove(t);
+                Tabs.Add(t);
+                ActiveTab = t;
+            }
+            ActiveSecondaryTab = null;
+            IsSplitViewActive = false;
+        }
+        else if (Tabs.Count > 1 && ActiveTab is not null)
+        {
+            MoveTabToSplitPane(ActiveTab);
+        }
+        else
+        {
+            IsSplitViewActive = true;
+        }
+    }
+
+    [RelayCommand]
+    private void MoveTabToSplitPane(ISessionTabViewModel? tab)
+    {
+        tab ??= ActiveTab;
+        if (tab is null)
+            return;
+
+        if (Tabs.Contains(tab))
+        {
+            Tabs.Remove(tab);
+            SecondaryTabs.Add(tab);
+            ActiveSecondaryTab = tab;
+            if (ActiveTab == tab)
+                ActiveTab = Tabs.FirstOrDefault();
+            IsSplitViewActive = true;
+        }
+        else if (SecondaryTabs.Contains(tab))
+        {
+            SecondaryTabs.Remove(tab);
+            Tabs.Add(tab);
+            ActiveTab = tab;
+            if (ActiveSecondaryTab == tab)
+                ActiveSecondaryTab = SecondaryTabs.FirstOrDefault();
+            if (SecondaryTabs.Count == 0)
+                IsSplitViewActive = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SetDarkTheme() => IsLightTheme = false;
+
+    [RelayCommand]
+    private void SetLightTheme() => IsLightTheme = true;
 
     [RelayCommand(CanExecute = nameof(CanQuickConnect))]
     private async Task QuickConnectAsync()
@@ -466,6 +561,20 @@ public sealed partial class MainViewModel : ObservableObject
                 recorder);
             AddTab(sshVm);
             await sshVm.ConnectAsync();
+        }
+        else if (effectiveConnection.Protocol == ProtocolType.Telnet)
+        {
+            var telnetSession = new TelnetSession();
+            var telnetVm      = new TelnetSessionViewModel(telnetSession, effectiveConnection, CloseTabCommand, _repository);
+            AddTab(telnetVm);
+            await telnetVm.ConnectAsync();
+        }
+        else if (effectiveConnection.Protocol == ProtocolType.VNC)
+        {
+            var vncSession = new VncSession();
+            var vncVm      = new VncSessionViewModel(vncSession, effectiveConnection, CloseTabCommand, _repository);
+            AddTab(vncVm);
+            await vncVm.ConnectAsync();
         }
         else
         {
