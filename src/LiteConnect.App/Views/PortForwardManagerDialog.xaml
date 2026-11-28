@@ -1,0 +1,101 @@
+<Window x:Class="LiteConnect.App.Views.PortForwardManagerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SSH Port Forwarding (Tunnels)"
+        Width="620" Height="420"
+        MinWidth="520" MinHeight="340"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="Active SSH Tunnels (Local / Remote / Dynamic SOCKS5)"
+                   Foreground="#F0F0F0"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,10"/>
+
+        <ListView x:Name="LstTunnels"
+                  Grid.Row="1"
+                  Background="#252526"
+                  Foreground="#F0F0F0"
+                  BorderBrush="#3C3C3C"
+                  BorderThickness="1"
+                  Margin="0,0,0,12">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Type" Width="80" DisplayMemberBinding="{Binding Type}"/>
+                    <GridViewColumn Header="Bind Address" Width="110" DisplayMemberBinding="{Binding BindAddress}"/>
+                    <GridViewColumn Header="Listen Port" Width="85" DisplayMemberBinding="{Binding BoundPort}"/>
+                    <GridViewColumn Header="Target Host" Width="150" DisplayMemberBinding="{Binding TargetHost}"/>
+                    <GridViewColumn Header="Target Port" Width="85" DisplayMemberBinding="{Binding TargetPort}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <!-- Add New Tunnel Bar -->
+        <Border Grid.Row="2"
+                Background="#252526"
+                BorderBrush="#3C3C3C"
+                BorderThickness="1"
+                Padding="10"
+                Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="95"/>
+                    <ColumnDefinition Width="6"/>
+                    <ColumnDefinition Width="105"/>
+                    <ColumnDefinition Width="6"/>
+                    <ColumnDefinition Width="70"/>
+                    <ColumnDefinition Width="6"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="6"/>
+                    <ColumnDefinition Width="70"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <ComboBox x:Name="CboType" Grid.Column="0" SelectedIndex="0"
+                          Background="#1E1E1E" Foreground="#F0F0F0" BorderBrush="#555555">
+                    <ComboBoxItem Content="Local"/>
+                    <ComboBoxItem Content="Remote"/>
+                    <ComboBoxItem Content="Dynamic"/>
+                </ComboBox>
+
+                <TextBox x:Name="TxtBindAddr" Grid.Column="2" Text="127.0.0.1" ToolTip="Bind Address"
+                         Background="#1E1E1E" Foreground="#F0F0F0" CaretBrush="#F0F0F0" BorderBrush="#555555" Padding="6,4"/>
+
+                <TextBox x:Name="TxtBoundPort" Grid.Column="4" Text="8080" ToolTip="Listen Port"
+                         Background="#1E1E1E" Foreground="#F0F0F0" CaretBrush="#F0F0F0" BorderBrush="#555555" Padding="6,4"/>
+
+                <TextBox x:Name="TxtTargetHost" Grid.Column="6" Text="127.0.0.1" ToolTip="Target Host (ignored for Dynamic SOCKS5)"
+                         Background="#1E1E1E" Foreground="#F0F0F0" CaretBrush="#F0F0F0" BorderBrush="#555555" Padding="6,4"/>
+
+                <TextBox x:Name="TxtTargetPort" Grid.Column="8" Text="80" ToolTip="Target Port (ignored for Dynamic SOCKS5)"
+                         Background="#1E1E1E" Foreground="#F0F0F0" CaretBrush="#F0F0F0" BorderBrush="#555555" Padding="6,4"/>
+
+                <Button Grid.Column="10" Content="+ Start Tunnel"
+                        Padding="10,4"
+                        Background="#007ACC" Foreground="White" BorderBrush="Transparent"
+                        Cursor="Hand"
+                        Click="BtnAdd_Click"/>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="3">
+            <Button DockPanel.Dock="Right" Content="Close" Width="80" Height="28"
+                    Background="#3C3C3C" Foreground="#D4D4D4" BorderBrush="#555555" BorderThickness="1"
+                    IsCancel="True" Cursor="Hand" Click="BtnClose_Click"/>
+            <Button Content="Stop Selected Tunnel" Padding="12,5"
+                    Background="#5A2222" Foreground="#F0F0F0" BorderBrush="#7A2E2E" BorderThickness="1"
+                    Cursor="Hand" HorizontalAlignment="Left" Click="BtnStop_Click"/>
+        </DockPanel>
+    </Grid>
+</Window>

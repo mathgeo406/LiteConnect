@@ -562,14 +562,14 @@ LiteConnect.Core/
 - [x] **Quick Connect** bar (type hostname, select protocol, connect)
 
 ### Phase 2 — Productivity Features
-> Goal: Match MobaXterm's productivity without the bloat
+> Goal: Match MobaXterm's productivity without the bloat *(Completed)*
 
-- [ ] **SFTP panel** integrated with SSH sessions (auto-opens alongside SSH tab)
-- [ ] **SSH port forwarding** (local, remote, dynamic/SOCKS)
-- [ ] **Multi-execution** — send same command to multiple SSH sessions
-- [ ] **Credential inheritance** — set credentials at folder level, children inherit
-- [ ] **Search** across connection tree
-- [ ] **Command snippets** — save and quick-execute frequent commands
+- [x] **SFTP panel** integrated with SSH sessions (docked side panel in SSH tab)
+- [x] **SSH port forwarding** (local, remote, dynamic/SOCKS)
+- [x] **Multi-execution** — send same command to multiple SSH sessions
+- [x] **Credential inheritance** — set credentials at folder level, children inherit
+- [x] **Search** across connection tree
+- [x] **Command snippets** — save and quick-execute frequent commands
 
 ### Phase 3 — Polish & Power Features
 

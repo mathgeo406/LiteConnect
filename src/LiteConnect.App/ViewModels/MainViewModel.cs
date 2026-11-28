@@ -29,6 +29,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ISessionRecorderFactory? _recorderFactory;
     private readonly IExportService _exportService;
     private readonly IImportService _importService;
+    private readonly SnippetStore? _snippetStore;
 
     // ── Sub-ViewModels ──────────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ public sealed partial class MainViewModel : ObservableObject
         var defaultImportExport = new ConnectionExportImportService(repository, appEnvironment);
         _exportService = exportService ?? defaultImportExport;
         _importService = importService ?? defaultImportExport;
+        _snippetStore  = appEnvironment is not null ? new SnippetStore(appEnvironment) : null;
 
         TreeViewModel.ConnectionOpenRequested += (_, conn) => _ = OpenSessionAsync(conn);
         LoadRecentConnections();
@@ -126,6 +128,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isStatusBarVisible = true;
+
+    [ObservableProperty]
+    private bool _isMultiExecVisible;
+
+    [ObservableProperty]
+    private string _multiExecCommandText = string.Empty;
+
+    [ObservableProperty]
+    private bool _multiExecAppendNewline = true;
 
     // ── Status bar ──────────────────────────────────────────────────────────────
 
@@ -308,6 +319,77 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var child in node.Children)
         {
             CollectNodeConnectionIds(child, ids);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleMultiExec() => IsMultiExecVisible = !IsMultiExecVisible;
+
+    [RelayCommand]
+    private async Task ExecuteMultiExecAsync()
+    {
+        if (string.IsNullOrEmpty(MultiExecCommandText))
+            return;
+
+        string payload = MultiExecAppendNewline
+            ? MultiExecCommandText + "\r"
+            : MultiExecCommandText;
+
+        var sshTargets = Tabs
+            .OfType<SshSessionViewModel>()
+            .Where(t => t.State == SessionState.Connected)
+            .ToList();
+
+        if (sshTargets.Count == 0)
+        {
+            StatusText = "No connected SSH sessions to broadcast to";
+            return;
+        }
+
+        foreach (var target in sshTargets)
+        {
+            await target.Session.SendTextAsync(payload);
+        }
+
+        StatusText = $"Broadcast command to {sshTargets.Count} SSH session(s)";
+        MultiExecCommandText = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task OpenSnippetsAsync()
+    {
+        if (_snippetStore is null)
+            return;
+
+        var connectedSsh = Tabs
+            .OfType<SshSessionViewModel>()
+            .Where(t => t.State == SessionState.Connected)
+            .ToList();
+
+        bool hasActiveSsh = ActiveTab is SshSessionViewModel { State: SessionState.Connected };
+
+        var dlg = new SnippetsDialog(_snippetStore, hasActiveSsh, connectedSsh.Count);
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        if (dlg.ShowDialog() != true || dlg.SelectedToExecute is not { } snippet)
+            return;
+
+        string payload = snippet.AppendNewline
+            ? snippet.Command + "\r"
+            : snippet.Command;
+
+        if (dlg.BroadcastToAll)
+        {
+            foreach (var target in connectedSsh)
+                await target.Session.SendTextAsync(payload);
+
+            StatusText = $"Ran snippet '{snippet.Name}' on {connectedSsh.Count} SSH session(s)";
+        }
+        else if (ActiveTab is SshSessionViewModel { State: SessionState.Connected } activeSsh)
+        {
+            await activeSsh.Session.SendTextAsync(payload);
+            StatusText = $"Ran snippet '{snippet.Name}' in {activeSsh.DisplayName}";
         }
     }
 

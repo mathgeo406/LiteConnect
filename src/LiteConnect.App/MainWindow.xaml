@@ -13,6 +13,8 @@
 
     <Window.InputBindings>
         <KeyBinding Modifiers="Ctrl+Shift" Key="R" Command="{Binding ToggleActiveTabRecordingCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="M" Command="{Binding ToggleMultiExecCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="S" Command="{Binding OpenSnippetsCommand}"/>
         <KeyBinding Modifiers="Ctrl" Key="N" Command="{Binding TreeViewModel.NewConnectionCommand}"/>
         <KeyBinding Modifiers="Ctrl" Key="W" Command="{Binding CloseActiveTabCommand}"/>
         <KeyBinding Modifiers="Ctrl" Key="F4" Command="{Binding CloseActiveTabCommand}"/>
@@ -207,8 +209,16 @@
                 <MenuItem Header="_Status Bar"
                           IsCheckable="True"
                           IsChecked="{Binding IsStatusBarVisible, Mode=TwoWay}"/>
+                <MenuItem Header="_Multi-Execution Bar"
+                          InputGestureText="Ctrl+Shift+M"
+                          IsCheckable="True"
+                          IsChecked="{Binding IsMultiExecVisible, Mode=TwoWay}"/>
             </MenuItem>
             <MenuItem Header="_Tools">
+                <MenuItem Header="Command _Snippets…"
+                          InputGestureText="Ctrl+Shift+S"
+                          Command="{Binding OpenSnippetsCommand}"/>
+                <Separator/>
                 <MenuItem Header="_Security &amp; Encryption…"
                           Command="{Binding OpenSecuritySettingsCommand}"/>
                 <MenuItem Header="_Settings…"
@@ -232,6 +242,30 @@
                            VerticalAlignment="Center"
                            Margin="0,0,8,0"
                            FontSize="12"/>
+                <Button DockPanel.Dock="Right"
+                        Content="📋 Snippets"
+                        Command="{Binding OpenSnippetsCommand}"
+                        Margin="6,0,0,0"
+                        Padding="8,4"
+                        Background="#3C3C3C"
+                        Foreground="{DynamicResource Shell.Foreground}"
+                        BorderBrush="{DynamicResource Input.Border}"
+                        BorderThickness="1"
+                        FontSize="12"
+                        Cursor="Hand"
+                        ToolTip="Open Command Snippets (Ctrl+Shift+S)"/>
+                <Button DockPanel.Dock="Right"
+                        Content="⚡ Multi-Exec"
+                        Command="{Binding ToggleMultiExecCommand}"
+                        Margin="6,0,0,0"
+                        Padding="8,4"
+                        Background="#3C3C3C"
+                        Foreground="{DynamicResource Shell.Foreground}"
+                        BorderBrush="{DynamicResource Input.Border}"
+                        BorderThickness="1"
+                        FontSize="12"
+                        Cursor="Hand"
+                        ToolTip="Toggle Multi-Execution broadcast bar (Ctrl+Shift+M)"/>
                 <ComboBox DockPanel.Dock="Right"
                           ItemsSource="{Binding ProtocolOptions}"
                           SelectedItem="{Binding QuickConnectProtocol}"
@@ -293,6 +327,54 @@
                           MinWidth="240"
                           ToolTip="Enter hostname, user@hostname, user@hostname:port, or ssh://user@host:port (Ctrl+T)"
                           PreviewKeyDown="CboQuickConnect_PreviewKeyDown"/>
+            </DockPanel>
+        </Border>
+
+        <!-- ── Multi-Execution broadcast bar (Phase 2) ───────────────────── -->
+        <Border DockPanel.Dock="Top"
+                Background="#252526"
+                BorderBrush="{DynamicResource Shell.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="8,5"
+                Visibility="{Binding IsMultiExecVisible, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <TextBlock Text="⚡ Multi-Exec:"
+                           Foreground="#4FC1FF"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0"
+                           FontSize="12"/>
+                <Button DockPanel.Dock="Right"
+                        Content="Send to All SSH"
+                        Command="{Binding ExecuteMultiExecCommand}"
+                        Margin="6,0,0,0"
+                        Padding="12,4"
+                        Background="{DynamicResource Shell.Accent}"
+                        Foreground="White"
+                        BorderBrush="Transparent"
+                        FontSize="12"
+                        Cursor="Hand"/>
+                <CheckBox DockPanel.Dock="Right"
+                          Content="Enter (\r)"
+                          IsChecked="{Binding MultiExecAppendNewline, Mode=TwoWay}"
+                          Foreground="{DynamicResource Shell.Foreground.Muted}"
+                          VerticalAlignment="Center"
+                          Margin="8,0,0,0"
+                          FontSize="11.5"/>
+                <TextBox Text="{Binding MultiExecCommandText, UpdateSourceTrigger=PropertyChanged}"
+                         Background="{DynamicResource Input.Background}"
+                         Foreground="{DynamicResource Shell.Foreground}"
+                         CaretBrush="{DynamicResource Shell.Foreground}"
+                         BorderBrush="{DynamicResource Input.Border}"
+                         BorderThickness="1"
+                         Padding="8,4"
+                         FontFamily="Cascadia Mono, Consolas, monospace"
+                         FontSize="12.5"
+                         ToolTip="Type a command and press Enter to broadcast to all connected SSH tabs">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding ExecuteMultiExecCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
             </DockPanel>
         </Border>
 
