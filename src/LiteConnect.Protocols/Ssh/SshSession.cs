@@ -49,11 +49,13 @@ public sealed class SshSession : IProtocolSession
     private readonly TerminalControl _terminalControl;
 
     private CoreConnectionInfo? _connectionInfo;
+    private SshNetConnectionInfo? _targetSshConnectionInfo;
+    private string? _verifiedTargetFingerprint;
     private SshClient? _sshClient;
     private SshClient? _jumpClient;
     private ForwardedPortLocal? _jumpTunnel;
     private ShellStream? _shellStream;
-    private readonly List<ForwardedPort> _activePortForwards = [];
+    private readonly List<(PortForwardRule Rule, ForwardedPort Port)> _activePortForwards = [];
 
     private CancellationTokenSource? _readLoopCts;
     private Task? _readLoopTask;
@@ -160,6 +162,8 @@ public sealed class SshSession : IProtocolSession
                 connectHost,
                 connectPort);
 
+            _targetSshConnectionInfo   = sshConnInfo;
+            _verifiedTargetFingerprint = null;
             _sshClient = new SshClient(sshConnInfo);
 
             // Configure Keep-Alive
@@ -554,27 +558,7 @@ public sealed class SshSession : IProtocolSession
         {
             try
             {
-                string bindAddr = string.IsNullOrWhiteSpace(rule.BindAddress) ? "127.0.0.1" : rule.BindAddress.Trim();
-                ForwardedPort port = rule.Type switch
-                {
-                    PortForwardType.Dynamic => new ForwardedPortDynamic(bindAddr, (uint)rule.BoundPort),
-                    PortForwardType.Remote  => new ForwardedPortRemote(
-                        bindAddr,
-                        (uint)rule.BoundPort,
-                        string.IsNullOrWhiteSpace(rule.TargetHost) ? "127.0.0.1" : rule.TargetHost.Trim(),
-                        (uint)Math.Max(1, rule.TargetPort)),
-                    _ => new ForwardedPortLocal(
-                        bindAddr,
-                        (uint)rule.BoundPort,
-                        string.IsNullOrWhiteSpace(rule.TargetHost) ? "127.0.0.1" : rule.TargetHost.Trim(),
-                        (uint)Math.Max(1, rule.TargetPort))
-                };
-
-                _sshClient.AddForwardedPort(port);
-                port.Start();
-                _activePortForwards.Add(port);
-
-                _terminalControl.FeedText($"\x1b[90m[Tunnel active: {rule.Summary}]\x1b[0m\r\n");
+                AddAndStartPortForward(rule);
             }
             catch (Exception ex)
             {
@@ -582,6 +566,57 @@ public sealed class SshSession : IProtocolSession
                 RaiseNotification($"Port forward failed ({rule.Summary}): {ex.Message}", NotificationSeverity.Warning);
             }
         }
+    }
+
+    /// <summary>Returns the currently active port forwarding rules for this session.</summary>
+    public IReadOnlyList<PortForwardRule> GetActivePortForwards()
+        => _activePortForwards.Select(x => x.Rule).ToList();
+
+    /// <summary>Adds and starts a port forward rule on the active SSH connection.</summary>
+    public void AddAndStartPortForward(PortForwardRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        if (_sshClient is not { IsConnected: true })
+            throw new InvalidOperationException("SSH session is not connected.");
+
+        string bindAddr = string.IsNullOrWhiteSpace(rule.BindAddress) ? "127.0.0.1" : rule.BindAddress.Trim();
+        ForwardedPort port = rule.Type switch
+        {
+            PortForwardType.Dynamic => new ForwardedPortDynamic(bindAddr, (uint)rule.BoundPort),
+            PortForwardType.Remote  => new ForwardedPortRemote(
+                bindAddr,
+                (uint)rule.BoundPort,
+                string.IsNullOrWhiteSpace(rule.TargetHost) ? "127.0.0.1" : rule.TargetHost.Trim(),
+                (uint)Math.Max(1, rule.TargetPort)),
+            _ => new ForwardedPortLocal(
+                bindAddr,
+                (uint)rule.BoundPort,
+                string.IsNullOrWhiteSpace(rule.TargetHost) ? "127.0.0.1" : rule.TargetHost.Trim(),
+                (uint)Math.Max(1, rule.TargetPort))
+        };
+
+        _sshClient.AddForwardedPort(port);
+        port.Start();
+        _activePortForwards.Add((rule, port));
+        _terminalControl.FeedText($"\x1b[90m[Tunnel active: {rule.Summary}]\x1b[0m\r\n");
+    }
+
+    /// <summary>Stops and removes an active port forward rule from the SSH connection.</summary>
+    public bool StopAndRemovePortForward(PortForwardRule rule)
+    {
+        int idx = _activePortForwards.FindIndex(x => ReferenceEquals(x.Rule, rule) || x.Rule.Summary == rule.Summary);
+        if (idx < 0)
+            return false;
+
+        var (_, port) = _activePortForwards[idx];
+        _activePortForwards.RemoveAt(idx);
+
+        try { port.Stop(); } catch { }
+        try { _sshClient?.RemoveForwardedPort(port); } catch { }
+        try { port.Dispose(); } catch { }
+
+        _terminalControl.FeedText($"\x1b[90m[Tunnel stopped: {rule.Summary}]\x1b[0m\r\n");
+        return true;
     }
 
     // ── Host Key Verification against KnownHosts (5.1) ──────────────────────────
@@ -595,6 +630,8 @@ public sealed class SshSession : IProtocolSession
                 byte[] hash = SHA256.HashData(e.HostKey);
                 string fingerprint = $"SHA256:{Convert.ToBase64String(hash).TrimEnd('=')}";
                 string keyType = e.HostKeyName ?? "ssh-unknown";
+                if (ReferenceEquals(client, _sshClient))
+                    _verifiedTargetFingerprint = fingerprint;
 
                 if (_knownHostsStore is not null)
                 {
@@ -673,11 +710,57 @@ public sealed class SshSession : IProtocolSession
         };
     }
 
+    // ── SFTP & Command Helpers (Phase 2) ────────────────────────────────────────
+
+    /// <summary>
+    /// Creates an <see cref="SftpClient"/> sharing the active SSH target connection parameters
+    /// (including any active jump-host tunnel or proxy) and pinned to the verified host key.
+    /// </summary>
+    public SftpClient CreateSftpClient()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (State != SessionState.Connected || _targetSshConnectionInfo is null)
+            throw new InvalidOperationException("SSH session must be connected before opening SFTP.");
+
+        var sftp = new SftpClient(_targetSshConnectionInfo);
+        string? expectedFingerprint = _verifiedTargetFingerprint;
+        sftp.HostKeyReceived += (_, e) =>
+        {
+            if (string.IsNullOrEmpty(expectedFingerprint))
+            {
+                e.CanTrust = true;
+                return;
+            }
+
+            byte[] hash = SHA256.HashData(e.HostKey);
+            string actual = $"SHA256:{Convert.ToBase64String(hash).TrimEnd('=')}";
+            e.CanTrust = string.Equals(expectedFingerprint, actual, StringComparison.Ordinal);
+        };
+
+        return sftp;
+    }
+
+    /// <summary>
+    /// Sends text (such as a command or snippet) directly to the active remote shell stream.
+    /// </summary>
+    public async Task SendTextAsync(string text, CancellationToken ct = default)
+    {
+        if (_disposed || State != SessionState.Connected || _shellStream is null || string.IsNullOrEmpty(text))
+            return;
+
+        byte[] bytes = _terminalControl.TextEncoding.GetBytes(text);
+        await _shellStream.WriteAsync(bytes, ct);
+        await _shellStream.FlushAsync(ct);
+    }
+
     // ── Cleanup & Helpers ───────────────────────────────────────────────────────
 
     private void CleanupClients()
     {
-        foreach (var pf in _activePortForwards)
+        _targetSshConnectionInfo   = null;
+        _verifiedTargetFingerprint = null;
+        foreach (var (_, pf) in _activePortForwards)
         {
             try { pf.Stop(); } catch { }
             try { pf.Dispose(); } catch { }

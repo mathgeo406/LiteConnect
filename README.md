@@ -33,8 +33,8 @@ Run the included PowerShell publish script from the repository root:
 ```
 
 This produces self-contained, single-file executables and `.zip` archives for both **x64** and **ARM64** in the `publish/` folder:
-- `publish\win-x64\LiteConnect.exe` (`publish\LiteConnect-win-x64.zip`)
-- `publish\win-arm64\LiteConnect.exe` (`publish\LiteConnect-win-arm64.zip`)
+- `publish\win-x64\LiteConnect.exe` (`publish\LiteConnect-v0.1.0-portable-win-x64.zip`)
+- `publish\win-arm64\LiteConnect.exe` (`publish\LiteConnect-v0.1.0-portable-win-arm64.zip`)
 
 ---
 
@@ -44,8 +44,8 @@ LiteConnect automatically detects whether a `portable.marker` file exists next t
 
 | Mode | Condition | Database & Keys Location | Session Logs Location |
 |------|-----------|--------------------------|-----------------------|
-| **Portable Mode** *(default)* | `portable.marker` exists next to `LiteConnect.exe` | `<exe-dir>\data\connections.db` | `<exe-dir>\logs\` |
-| **Installed Mode** | No `portable.marker` file | `%APPDATA%\LiteConnect\connections.db` | `%APPDATA%\LiteConnect\logs\` |
+| **Portable Mode** | `portable.marker` exists next to `LiteConnect.exe` | `<exe-dir>\data\connections.db` | `<exe-dir>\logs\` |
+| **Installed Mode** *(default)* | No `portable.marker` file | `%APPDATA%\LiteConnect\data\connections.db` | `%APPDATA%\LiteConnect\logs\` |
 
 ---
 

@@ -54,6 +54,11 @@ public sealed partial class SshSessionViewModel : ObservableObject, ISessionTabV
     [ObservableProperty]
     private string _recordingStatusText = string.Empty;
 
+    [ObservableProperty]
+    private bool _isSftpPanelVisible;
+
+    public SftpPanelViewModel SftpPanel { get; }
+
     public bool IsNotRecording => !IsRecording;
 
     public string PauseResumeButtonText => IsRecordingPaused ? "▶ Resume" : "⏸ Pause";
@@ -106,6 +111,7 @@ public sealed partial class SshSessionViewModel : ObservableObject, ISessionTabV
             ? connectionInfo.Hostname
             : connectionInfo.Name;
 
+        SftpPanel      = new SftpPanelViewModel(_session);
         SessionControl = (FrameworkElement)_session.GetSessionControl();
         CloseCommand   = new RelayCommand(() => closeTabCommand.Execute(this));
 
@@ -271,6 +277,29 @@ public sealed partial class SshSessionViewModel : ObservableObject, ISessionTabV
     // ── Terminal Utility Commands ───────────────────────────────────────────────
 
     [RelayCommand]
+    private async Task ToggleSftpPanelAsync()
+    {
+        IsSftpPanelVisible = !IsSftpPanelVisible;
+        if (IsSftpPanelVisible && State == SessionState.Connected)
+        {
+            await SftpPanel.EnsureConnectedAndLoadAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ManageTunnels()
+    {
+        if (State != SessionState.Connected)
+            return;
+
+        var dlg = new PortForwardManagerDialog(_session);
+        if (System.Windows.Application.Current?.MainWindow is { } owner)
+            dlg.Owner = owner;
+
+        dlg.ShowDialog();
+    }
+
+    [RelayCommand]
     private void CopySelection()
     {
         _session.Terminal.CopySelectionToClipboard();
@@ -390,6 +419,11 @@ public sealed partial class SshSessionViewModel : ObservableObject, ISessionTabV
                 SessionState.Error        => "Connection error",
                 _                         => string.Empty
             };
+
+            if (e.Current is SessionState.Disconnected or SessionState.Error)
+            {
+                SftpPanel.Disconnect();
+            }
         }
 
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
@@ -419,6 +453,8 @@ public sealed partial class SshSessionViewModel : ObservableObject, ISessionTabV
         _session.NotificationRaised -= OnSessionNotificationRaised;
         _session.RawDataReceived    -= OnSessionRawDataReceived;
         _recorder.StateChanged      -= OnRecorderStateChanged;
+
+        SftpPanel.Dispose();
 
         _recorder.Dispose();
         _session.Dispose();
