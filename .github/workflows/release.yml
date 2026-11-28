@@ -118,9 +118,19 @@ jobs:
           Compress-Archive -Path "$outDir/LiteConnect.exe", "$outDir/portable.marker", "$outDir/README.md" `
             -DestinationPath "artifacts/LiteConnect-v$ver-win-arm64-portable.zip" -Force
 
+      - name: Check SignPath configuration
+        id: signpath-check
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          $configured = (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)) -and (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID))
+          "configured=$($configured.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
       - name: Upload unsigned artifacts for SignPath
         id: upload-unsigned
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: steps.signpath-check.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-release
@@ -128,7 +138,7 @@ jobs:
 
       - name: Sign release binaries via SignPath
         id: signpath
-        if: ${{ steps.upload-unsigned.outcome == 'success' && secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: steps.signpath-check.outputs.configured == 'true' && steps.upload-unsigned.outcome == 'success'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
