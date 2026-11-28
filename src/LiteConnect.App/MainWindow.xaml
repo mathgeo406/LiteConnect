@@ -99,6 +99,9 @@
                                     <MenuItem Header="Start / Stop Recording"
                                               InputGestureText="Ctrl+Shift+R"
                                               Command="{Binding ToggleRecordingCommand}"/>
+                                    <MenuItem Header="Move to / from Split Pane"
+                                              Command="{Binding DataContext.MoveTabToSplitPaneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                              CommandParameter="{Binding}"/>
                                     <Separator/>
                                     <MenuItem Header="Properties…"
                                               Command="{Binding PropertiesCommand}"/>
@@ -213,11 +216,34 @@
                           InputGestureText="Ctrl+Shift+M"
                           IsCheckable="True"
                           IsChecked="{Binding IsMultiExecVisible, Mode=TwoWay}"/>
+                <MenuItem Header="S_plit View"
+                          IsCheckable="True"
+                          IsChecked="{Binding IsSplitViewActive, Mode=TwoWay}"
+                          Command="{Binding ToggleSplitViewCommand}"/>
+                <Separator/>
+                <MenuItem Header="_Theme">
+                    <MenuItem Header="_Dark"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                              Command="{Binding SetDarkThemeCommand}"/>
+                    <MenuItem Header="_Light"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                              Command="{Binding SetLightThemeCommand}"/>
+                </MenuItem>
             </MenuItem>
             <MenuItem Header="_Tools">
                 <MenuItem Header="Command _Snippets…"
                           InputGestureText="Ctrl+Shift+S"
                           Command="{Binding OpenSnippetsCommand}"/>
+                <MenuItem Header="SSH _Key Manager…"
+                          Command="{Binding OpenSshKeyManagerCommand}"/>
+                <MenuItem Header="_Wake-on-LAN…"
+                          Command="{Binding OpenWakeOnLanCommand}"/>
+                <MenuItem Header="Cloud _Sync…"
+                          Command="{Binding OpenCloudSyncCommand}"/>
+                <MenuItem Header="_Plugins…"
+                          Command="{Binding OpenPluginsCommand}"/>
                 <Separator/>
                 <MenuItem Header="_Security &amp; Encryption…"
                           Command="{Binding OpenSecuritySettingsCommand}"/>
@@ -628,33 +654,94 @@
                     </Button>
                 </StackPanel>
 
-                <!-- Tab control (visible when tabs exist) -->
-                <TabControl ItemsSource="{Binding Tabs}"
-                            SelectedItem="{Binding ActiveTab}"
-                            Background="{DynamicResource Shell.Background}"
-                            BorderBrush="{DynamicResource Shell.Border}"
-                            BorderThickness="0"
-                            ItemContainerStyle="{StaticResource ClosableTabItemStyle}"
-                            Visibility="{Binding OpenSessionCount,
-                                                 Converter={StaticResource BoolToVisibility}}">
-                    <TabControl.Resources>
-                        <DataTemplate DataType="{x:Type vm:RdpSessionViewModel}">
-                            <views:RdpTabView/>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:SshSessionViewModel}">
-                            <views:SshTabView/>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:PlaceholderTabViewModel}">
-                            <Border Background="{DynamicResource Shell.Background}">
-                                <TextBlock Text="{Binding DisplayName}"
-                                           Foreground="{DynamicResource Shell.Foreground.Muted}"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           FontSize="14"/>
-                            </Border>
-                        </DataTemplate>
-                    </TabControl.Resources>
-                </TabControl>
+                <!-- Primary + Secondary Split Tab Controls (visible when tabs exist) -->
+                <Grid Visibility="{Binding OpenSessionCount, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TabControl Grid.Column="0"
+                                ItemsSource="{Binding Tabs}"
+                                SelectedItem="{Binding ActiveTab}"
+                                Background="{DynamicResource Shell.Background}"
+                                BorderBrush="{DynamicResource Shell.Border}"
+                                BorderThickness="0"
+                                ItemContainerStyle="{StaticResource ClosableTabItemStyle}">
+                        <TabControl.Resources>
+                            <DataTemplate DataType="{x:Type vm:RdpSessionViewModel}">
+                                <views:RdpTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SshSessionViewModel}">
+                                <views:SshTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:TelnetSessionViewModel}">
+                                <views:TelnetTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:VncSessionViewModel}">
+                                <views:VncTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SerialSessionViewModel}">
+                                <views:SerialTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:PlaceholderTabViewModel}">
+                                <Border Background="{DynamicResource Shell.Background}">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               Foreground="{DynamicResource Shell.Foreground.Muted}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontSize="14"/>
+                                </Border>
+                            </DataTemplate>
+                        </TabControl.Resources>
+                    </TabControl>
+
+                    <GridSplitter Grid.Column="1"
+                                  Width="4"
+                                  Background="{DynamicResource Shell.Border}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Stretch"
+                                  Visibility="{Binding IsSplitViewActive, Converter={StaticResource BoolToVisibility}}"/>
+
+                    <TabControl Grid.Column="2"
+                                Width="520"
+                                MinWidth="260"
+                                ItemsSource="{Binding SecondaryTabs}"
+                                SelectedItem="{Binding ActiveSecondaryTab}"
+                                Background="{DynamicResource Shell.Background}"
+                                BorderBrush="{DynamicResource Shell.Border}"
+                                BorderThickness="0"
+                                ItemContainerStyle="{StaticResource ClosableTabItemStyle}"
+                                Visibility="{Binding IsSplitViewActive, Converter={StaticResource BoolToVisibility}}">
+                        <TabControl.Resources>
+                            <DataTemplate DataType="{x:Type vm:RdpSessionViewModel}">
+                                <views:RdpTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SshSessionViewModel}">
+                                <views:SshTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:TelnetSessionViewModel}">
+                                <views:TelnetTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:VncSessionViewModel}">
+                                <views:VncTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:SerialSessionViewModel}">
+                                <views:SerialTabView/>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:PlaceholderTabViewModel}">
+                                <Border Background="{DynamicResource Shell.Background}">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               Foreground="{DynamicResource Shell.Foreground.Muted}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontSize="14"/>
+                                </Border>
+                            </DataTemplate>
+                        </TabControl.Resources>
+                    </TabControl>
+                </Grid>
             </Grid>
         </Grid>
     </DockPanel>

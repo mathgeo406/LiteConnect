@@ -1,0 +1,117 @@
+<Window x:Class="LiteConnect.App.Views.SshKeyManagerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SSH Key Manager"
+        Width="660" Height="520"
+        MinWidth="560" MinHeight="440"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="🔑 SSH Key Pair Generator &amp; Fingerprint Inspector"
+                   Foreground="#F0F0F0" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+        <!-- Generator Options -->
+        <Border Grid.Row="1" Background="#252526" BorderBrush="#3C3C3C" BorderThickness="1" Padding="12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="10"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0">
+                    <TextBlock Text="Algorithm" Foreground="#CCCCCC" FontSize="11.5" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CboAlgorithm" SelectedIndex="0" SelectionChanged="CboAlgorithm_SelectionChanged">
+                        <ComboBoxItem Content="RSA"/>
+                        <ComboBoxItem Content="ECDSA"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.Column="2">
+                    <TextBlock Text="Key Size" Foreground="#CCCCCC" FontSize="11.5" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CboKeySize" SelectedIndex="1">
+                        <ComboBoxItem Content="2048"/>
+                        <ComboBoxItem Content="4096"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.Column="4">
+                    <TextBlock Text="Comment" Foreground="#CCCCCC" FontSize="11.5" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtComment" Background="#1E1E1E" Foreground="#F0F0F0" CaretBrush="#F0F0F0"
+                             BorderBrush="#555555" Padding="7,4"/>
+                </StackPanel>
+
+                <Button Grid.Row="0" Grid.Column="6" Content="Generate Key Pair" VerticalAlignment="Bottom"
+                        Padding="12,5" Background="#007ACC" Foreground="White" BorderBrush="Transparent"
+                        Cursor="Hand" Click="BtnGenerate_Click"/>
+
+                <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5">
+                    <TextBlock Text="Optional Passphrase (encrypts private key)" Foreground="#CCCCCC" FontSize="11.5" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="PwdPassphrase" Background="#1E1E1E" Foreground="#F0F0F0"
+                                 BorderBrush="#555555" Padding="7,4"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Output Preview -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" x:Name="TxtFingerprint" Text="Fingerprint: —"
+                       Foreground="#4FC1FF" FontSize="12" Margin="0,0,0,6"/>
+
+            <StackPanel Grid.Row="1">
+                <TextBlock Text="OpenSSH Public Key (.pub)" Foreground="#CCCCCC" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtPublicKey" IsReadOnly="True" TextWrapping="Wrap" Height="64"
+                         VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="11.5"
+                         Background="#252526" Foreground="#D4D4D4" BorderBrush="#3C3C3C" Padding="6"/>
+            </StackPanel>
+
+            <DockPanel Grid.Row="3">
+                <TextBlock DockPanel.Dock="Top" Text="Private Key (PEM)" Foreground="#CCCCCC" FontSize="12" Margin="0,0,0,4"/>
+                <TextBox x:Name="TxtPrivateKey" IsReadOnly="True" TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Cascadia Mono, Consolas, monospace" FontSize="11.5"
+                         Background="#252526" Foreground="#D4D4D4" BorderBrush="#3C3C3C" Padding="6"/>
+            </DockPanel>
+        </Grid>
+
+        <!-- Save & Close -->
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" Width="80" Height="28"
+                    Background="#3C3C3C" Foreground="#D4D4D4" BorderBrush="#555555" BorderThickness="1"
+                    IsCancel="True" Cursor="Hand" Click="BtnClose_Click"/>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnSaveKeys" Content="Save Key Pair…" IsEnabled="False"
+                        Padding="12,5" Margin="0,0,8,0"
+                        Background="#007ACC" Foreground="White" BorderBrush="Transparent"
+                        Cursor="Hand" Click="BtnSave_Click"/>
+                <Button x:Name="BtnCopyPub" Content="Copy Public Key" IsEnabled="False"
+                        Padding="12,5" Background="#3C3C3C" Foreground="#F0F0F0" BorderBrush="#555555"
+                        Cursor="Hand" Click="BtnCopyPub_Click"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

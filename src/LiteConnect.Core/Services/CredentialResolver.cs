@@ -43,6 +43,17 @@ public static class CredentialResolver
             }
         }
 
+        // 1b. Fall back to Windows Credential Manager if password is still empty
+        if (string.IsNullOrEmpty(password) && connection.Id != Guid.Empty)
+        {
+            var winCred = WindowsCredentialManager.Read(WindowsCredentialManager.BuildTargetName(connection.Id));
+            if (winCred is not null)
+            {
+                username = FirstNonEmpty(username, winCred.Value.Username);
+                password = FirstNonEmpty(password, winCred.Value.Password);
+            }
+        }
+
         // 2. Walk up the ConnectionGroup hierarchy if Username or Domain is still unset
         if ((string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(domain)) &&
             connection.GroupId != Guid.Empty)

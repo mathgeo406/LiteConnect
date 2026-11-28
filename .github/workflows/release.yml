@@ -118,6 +118,27 @@ jobs:
           Compress-Archive -Path "$outDir/LiteConnect.exe", "$outDir/portable.marker", "$outDir/README.md" `
             -DestinationPath "artifacts/LiteConnect-v$ver-win-arm64-portable.zip" -Force
 
+      - name: Upload unsigned artifacts for SignPath
+        id: upload-unsigned
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release
+          path: artifacts/*
+
+      - name: Sign release binaries via SignPath
+        id: signpath
+        if: ${{ steps.upload-unsigned.outcome == 'success' && secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: 'LiteConnect'
+          signing-policy-slug: 'release-signing'
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: 'signed-artifacts'
+
       - name: Create GitHub Release and upload binaries
         shell: pwsh
         env:
@@ -127,10 +148,10 @@ jobs:
           $ver = "${{ steps.semver.outputs.version }}"
           git tag $tag
           git push origin $tag
-          gh release create $tag `
-            "artifacts/LiteConnect-v$ver-win-x64-portable.zip" `
-            "artifacts/LiteConnect-v$ver-win-x64.exe" `
-            "artifacts/LiteConnect-v$ver-win-arm64-portable.zip" `
-            "artifacts/LiteConnect-v$ver-win-arm64.exe" `
+
+          $releaseDir = if (Test-Path "signed-artifacts") { "signed-artifacts" } else { "artifacts" }
+          $files = Get-ChildItem -Path $releaseDir -File | Select-Object -ExpandProperty FullName
+
+          gh release create $tag @files `
             --title "LiteConnect $tag" `
             --generate-notes

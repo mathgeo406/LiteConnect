@@ -31,7 +31,12 @@ public class ConnectionInfo
     public SshConnectionSettings? SshSettings { get; set; }
     public RdpConnectionSettings? RdpSettings { get; set; }
     public VncConnectionSettings? VncSettings { get; set; }
+    public SerialConnectionSettings? SerialSettings { get; set; }
     public ProxySettings? ProxySettings { get; set; }
+
+    // ── Wake-on-LAN (Phase 4) ───────────────────────────────────────────────────
+    public bool WakeOnLanEnabled { get; set; }
+    public string? MacAddress { get; set; }
 
     // ── Recording ───────────────────────────────────────────────────────────────
     public bool AutoRecord { get; set; }
@@ -53,10 +58,11 @@ public class ConnectionInfo
     /// <summary>Effective port number (uses protocol default if <see cref="Port"/> is null).</summary>
     public int EffectivePort => Port ?? Protocol switch
     {
-        ProtocolType.SSH => 22,
-        ProtocolType.RDP => 3389,
-        ProtocolType.VNC => 5900,
-        _ => 0
+        ProtocolType.SSH    => 22,
+        ProtocolType.RDP    => 3389,
+        ProtocolType.VNC    => 5900,
+        ProtocolType.Telnet => 23,
+        _                   => 0
     };
 
     public override string ToString() => $"{Name} ({Protocol}:{Hostname}:{EffectivePort})";
@@ -193,6 +199,17 @@ public sealed class VncConnectionSettings
     public bool? ViewOnly { get; set; }
     public int? ColorDepth { get; set; }
     public bool? SharedConnection { get; set; }
+}
+
+/// <summary>Serial COM port connection settings (Phase 4).</summary>
+public sealed class SerialConnectionSettings
+{
+    public string? PortName { get; set; }      // e.g. "COM1" (or ConnectionInfo.Hostname)
+    public int? BaudRate { get; set; }         // default 9600
+    public int? DataBits { get; set; }         // default 8
+    public string? Parity { get; set; }        // "None", "Odd", "Even", "Mark", "Space"
+    public string? StopBits { get; set; }      // "One", "OnePointFive", "Two"
+    public string? Handshake { get; set; }     // "None", "XOnXOff", "RequestToSend", "RequestToSendXOnXOff"
 }
 
 /// <summary>Proxy / jump-host settings applied to an SSH or VNC connection.</summary>

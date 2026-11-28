@@ -119,6 +119,10 @@ public static class QuickConnectParser
                     protocol     = ProtocolType.RDP;
                     autoDetected = true;
                     break;
+                case 23:
+                    protocol     = ProtocolType.Telnet;
+                    autoDetected = true;
+                    break;
                 case 5900 or 5901:
                     protocol     = ProtocolType.VNC;
                     autoDetected = true;

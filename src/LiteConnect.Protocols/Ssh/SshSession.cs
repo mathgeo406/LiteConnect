@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Windows.Threading;
 using LiteConnect.Core.Abstractions;
 using LiteConnect.Core.Models;
+using LiteConnect.Core.Services;
 using LiteConnect.Terminal;
 using Renci.SshNet;
 using Renci.SshNet.Common;
@@ -320,6 +321,8 @@ public sealed class SshSession : IProtocolSession
         if (stream is null)
             return;
 
+        var expectRunner = new AutoLoginExpectRunner(_connectionInfo?.SshSettings?.ExpectScript);
+
         try
         {
             while (!ct.IsCancellationRequested && _sshClient is { IsConnected: true })
@@ -340,6 +343,18 @@ public sealed class SshSession : IProtocolSession
 
                 // 2. Feed terminal emulator
                 _terminalControl.FeedBytes(buffer.AsSpan(0, bytesRead));
+
+                // 3. Process optional post-connect auto-login expect script
+                if (!expectRunner.IsCompleted)
+                {
+                    string chunk = _terminalControl.TextEncoding.GetString(buffer, 0, bytesRead);
+                    await expectRunner.ProcessOutputAsync(
+                        chunk,
+                        _connectionInfo?.Username,
+                        _connectionInfo?.Password,
+                        text => SendTextAsync(text, ct),
+                        ct);
+                }
             }
         }
         catch (OperationCanceledException)
