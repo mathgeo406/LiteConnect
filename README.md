@@ -101,7 +101,7 @@ LiteConnect/
 │   ├── LiteConnect.Protocols/    # Protocol implementations (RDP ActiveX interop, SSH.NET client & tunnels)
 │   └── LiteConnect.Terminal/     # Custom VT100/xterm hardware-accelerated WPF terminal control
 ├── tests/
-│   └── LiteConnect.Core.Tests/   # xUnit + FluentAssertions unit & integration tests (36 passing tests)
+│   └── LiteConnect.Core.Tests/   # xUnit + FluentAssertions unit & integration tests (47 passing tests)
 ├── .github/workflows/            # Manual CI & Release GitHub Actions workflows
 ├── build.ps1                     # Single-file portable release publisher (win-x64 & win-arm64)
 ├── portable.marker               # Enables portable mode when placed next to LiteConnect.exe
@@ -120,3 +120,18 @@ LiteConnect/
 - ✅ **Sprint 6 — SSH Session Recording**: Non-blocking `Channel`-buffered `FileSessionRecorder` tapping the raw SSH stream, supporting **Plain Text** (ANSI stripped), **Timestamped** (`[yyyy-MM-dd HH:mm:ss.fff]`), and **HTML** (SGR colors converted to CSS `<span>` tags) formats, per-connection auto-recording with template variables (`{connection}`, `{host}`, `{user}`, `{date}`, `{time}`), and manual Record/Pause/Resume/Stop UI controls (`Ctrl+Shift+R`).
 - ✅ **Sprint 7 — Export / Import**: Encrypted `.lcx` bundles (`"LCX\x01"`, PBKDF2-SHA256 100K iterations + AES-256-GCM with optional credential & SSH key embedding), RFC 4180 CSV import/export with column mapping, and mRemoteNG `confCons.xml` import/export (folder hierarchy + AES-GCM/CBC password decryption) with conflict resolution (`Skip`, `Overwrite`, `Rename`, `KeepBoth`).
 - ✅ **Sprint 8 — Quick Connect, Polish & Package**: Smart `QuickConnectParser` (`user@host:port`, `domain\user@host`, `ssh://`/`rdp://`/`vnc://` URIs), editable Quick Connect history dropdown (`recent_connections.json`), tab drag-and-drop reordering, middle-click close, double-click inline rename, full keyboard navigation (`Ctrl+T`, `Ctrl+F`, `Ctrl+W`, `Ctrl+Tab`, `Ctrl+1..9`), database corruption backup/recovery prompt, and single-file multi-architecture (`win-x64` / `win-arm64`) portable packaging.
+
+---
+
+## Privacy & Security Policy
+
+- **Zero Telemetry**: LiteConnect does not collect, transmit, or store analytics, crash telemetry, or usage metrics.
+- **No Unsolicited Network Connections**: All network traffic is strictly user-initiated (SSH, RDP, VNC, Telnet, SFTP, Wake-on-LAN, or user-configured Cloud Folder Sync).
+- **Local Encrypted Storage**: Connection credentials are encrypted at rest using AES-256 (SQLCipher) protected by Windows DPAPI or an opt-in Master Password.
+
+---
+
+## Code Signing & License
+
+- **License**: Licensed under the **GNU General Public License v3.0** — see [`LICENSE`](LICENSE).
+- **Code Signing**: Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
